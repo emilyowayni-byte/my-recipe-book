@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>My Recipe Book</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>*{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Segoe UI',system-ui,sans-serif;background:#FFFBF7;}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef} = React;
+
+// ── LocalStorage helpers ──
+const ls = {
+  get: k => { try { const v=localStorage.getItem(k); return v?{value:v}:null; } catch{return null;} },
+  set: (k,v) => { try{localStorage.setItem(k,v);}catch{} }
+};
+
+const DEFAULT_CATEGORIES = ["Baby/Ruby Meals","Breakfast","Pasta","Soups & Stews","Salads","Quick Meals","Vegetarian","Desserts","Snacks","Protein"];
+const SAMPLE_RECIPES = [
+  {id:"s1",title:"Creamy Tomato Pasta",emoji:"🍝",color:"#E8673A",description:"Rich, silky tomato cream sauce tossed with al dente pasta.",categories:["Pasta","Quick Meals"],prepTime:"5",cookTime:"20",complexity:1,ingredients:[{name:"Pasta",amount:"300",unit:"g",category:"Grains"},{name:"Crushed tomatoes",amount:"400",unit:"g",category:"Pantry"},{name:"Heavy cream",amount:"100",unit:"ml",category:"Dairy"},{name:"Garlic",amount:"3",unit:"cloves",category:"Produce"},{name:"Olive oil",amount:"2",unit:"tbsp",category:"Pantry"},{name:"Fresh basil",amount:"1",unit:"handful",category:"Produce"}],steps:["Boil salted water and cook pasta until al dente.","Sauté minced garlic in olive oil 1 minute.","Add crushed tomatoes, simmer 10 minutes.","Stir in heavy cream, simmer 2 more minutes.","Toss pasta in sauce. Top with fresh basil."],notes:"Add red pepper flakes for a kick.",sourceUrl:""},
+  {id:"s2",title:"Butternut Squash Soup",emoji:"🍵",color:"#F4A025",description:"Velvety, warming soup perfect for meal prep.",categories:["Soups & Stews","Vegetarian"],prepTime:"15",cookTime:"35",complexity:2,ingredients:[{name:"Butternut squash",amount:"1",unit:"large",category:"Produce"},{name:"Onion",amount:"1",unit:"",category:"Produce"},{name:"Vegetable broth",amount:"4",unit:"cups",category:"Pantry"},{name:"Coconut milk",amount:"200",unit:"ml",category:"Pantry"},{name:"Ginger",amount:"1",unit:"tsp",category:"Pantry"},{name:"Butter",amount:"2",unit:"tbsp",category:"Dairy"}],steps:["Peel and cube squash. Dice onion.","Sauté onion in butter 5 minutes.","Add squash and broth. Simmer 25 minutes.","Blend until smooth. Stir in coconut milk and ginger.","Season and serve warm."],notes:"Freezes well up to 3 months.",sourceUrl:""},
+  {id:"s3",title:"Sweet Potato Purée",emoji:"🍠",color:"#FF7043",description:"Simple nutritious purée for Ruby.",categories:["Baby/Ruby Meals"],prepTime:"5",cookTime:"20",complexity:1,ingredients:[{name:"Sweet potato",amount:"1",unit:"medium",category:"Produce"},{name:"Breast milk or formula",amount:"2",unit:"tbsp",category:"Other"}],steps:["Peel and cube sweet potato.","Steam or boil until very soft, 15–20 minutes.","Blend with breast milk or formula until smooth.","Cool before serving."],notes:"Add a pinch of cinnamon once Ruby is used to the plain flavor.",sourceUrl:""},
+  {id:"s4",title:"Lemon Herb Salmon",emoji:"🐟",color:"#26A69A",description:"Flaky salmon with a bright lemon-herb crust.",categories:["Quick Meals","Protein"],prepTime:"5",cookTime:"15",complexity:2,ingredients:[{name:"Salmon fillets",amount:"2",unit:"",category:"Meat & Seafood"},{name:"Lemon",amount:"1",unit:"",category:"Produce"},{name:"Garlic",amount:"2",unit:"cloves",category:"Produce"},{name:"Fresh dill",amount:"2",unit:"tbsp",category:"Produce"},{name:"Olive oil",amount:"1",unit:"tbsp",category:"Pantry"}],steps:["Preheat oven to 400°F.","Mix olive oil, garlic, dill, lemon zest, salt and pepper.","Coat salmon in herb mixture.","Bake 12–15 minutes until flaky."],notes:"Pairs beautifully with roasted asparagus.",sourceUrl:""},
+  {id:"s5",title:"Greek Salad",emoji:"🥗",color:"#5C6BC0",description:"Fresh vibrant salad with crisp veggies and feta.",categories:["Salads","Vegetarian","Quick Meals"],prepTime:"10",cookTime:"0",complexity:1,ingredients:[{name:"Cherry tomatoes",amount:"200",unit:"g",category:"Produce"},{name:"Cucumber",amount:"1",unit:"",category:"Produce"},{name:"Red onion",amount:"0.5",unit:"",category:"Produce"},{name:"Kalamata olives",amount:"80",unit:"g",category:"Pantry"},{name:"Feta cheese",amount:"100",unit:"g",category:"Dairy"},{name:"Olive oil",amount:"3",unit:"tbsp",category:"Pantry"}],steps:["Halve tomatoes, slice cucumber and onion.","Combine with olives.","Drizzle olive oil, sprinkle oregano, season.","Top with crumbled feta."],notes:"Add red wine vinegar for extra tang.",sourceUrl:""},
+  {id:"s6",title:"Avocado Toast & Egg",emoji:"🥑",color:"#66BB6A",description:"Classic satisfying breakfast on sourdough.",categories:["Breakfast","Quick Meals","Vegetarian"],prepTime:"5",cookTime:"5",complexity:1,ingredients:[{name:"Sourdough bread",amount:"2",unit:"slices",category:"Grains"},{name:"Ripe avocado",amount:"1",unit:"",category:"Produce"},{name:"Eggs",amount:"2",unit:"",category:"Dairy"},{name:"Lemon juice",amount:"1",unit:"tsp",category:"Produce"}],steps:["Toast sourdough until golden.","Mash avocado with lemon juice, salt and pepper.","Fry or poach eggs.","Spread avocado on toast, top with egg."],notes:"Add everything bagel seasoning for extra flavor.",sourceUrl:""},
+];
+
+const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const MEAL_SLOTS=["Lunch","Dinner","Ruby Meals"];
+const ING_CATS=["Produce","Dairy","Meat & Seafood","Grains","Pantry","Frozen","Other"];
+const COMPLEXITY={1:{label:"Easy",color:"#4CAF50"},2:{label:"Simple",color:"#8BC34A"},3:{label:"Medium",color:"#FFC107"},4:{label:"Advanced",color:"#FF9800"},5:{label:"Complex",color:"#F44336"}};
+const SLOT_STYLE={"Lunch":{bg:"#FFF8E1",border:"#FFD54F",text:"#E65100"},"Dinner":{bg:"#E8EAF6",border:"#7986CB",text:"#283593"},"Ruby Meals":{bg:"#FCE4EC",border:"#F48FB1",text:"#880E4F"}};
+const EMOJIS=["🍝","🥗","🍵","🐟","🥑","🍳","🥩","🍜","🥘","🥙","🍱","🫕","🥧","🍰","🧁","🌮","🥞","🥣","🫙","🍲"];
+const PALETTE=["#E8673A","#F4A025","#26A69A","#66BB6A","#5C6BC0","#E91E8C","#8D6E63","#546E7A","#FF7043","#7B1FA2"];
+const CAT_PALETTE=["#FF8A65","#64B5F6","#A1887F","#FFB74D","#81C784","#E57373","#AED581","#F48FB1","#CE93D8","#4DB6AC","#FFD54F","#80CBC4","#EF9A9A","#9FA8DA","#A5D6A7"];
+const BLANK={title:"",emoji:"🍽️",color:"#E8673A",description:"",categories:[],prepTime:"",cookTime:"",complexity:1,ingredients:[{name:"",amount:"",unit:"",category:"Produce"}],steps:[""],notes:"",sourceUrl:""};
+
+function App() {
+  const [view,setView]=useState("library");
+  const [recipes,setRecipes]=useState([]);
+  const [mealPlan,setMealPlan]=useState({});
+  const [checked,setChecked]=useState({});
+  const [picks,setPicks]=useState(new Set());
+  const [categories,setCategories]=useState(DEFAULT_CATEGORIES);
+  const [apiKey,setApiKey]=useState("");
+  const [search,setSearch]=useState("");
+  const [activeCat,setActiveCat]=useState("All");
+  const [selected,setSelected]=useState(null);
+  const [showAdd,setShowAdd]=useState(false);
+  const [addTab,setAddTab]=useState("manual");
+  const [form,setForm]=useState(BLANK);
+  const [loaded,setLoaded]=useState(false);
+  const [dragging,setDragging]=useState(null);
+  const [overSlot,setOverSlot]=useState(null);
+  const [sidebarTab,setSidebarTab]=useState("picks");
+  const [showCatMgr,setShowCatMgr]=useState(false);
+  const [showSettings,setShowSettings]=useState(false);
+
+  useEffect(()=>{
+    const r=ls.get("rb-recipes"); const m=ls.get("rb-mealplan2"); const c=ls.get("rb-checked");
+    const p=ls.get("rb-picks"); const cats=ls.get("rb-categories"); const key=ls.get("rb-apikey");
+    setRecipes(r?JSON.parse(r.value):SAMPLE_RECIPES);
+    if(m)setMealPlan(JSON.parse(m.value));
+    if(c)setChecked(JSON.parse(c.value));
+    if(p)setPicks(new Set(JSON.parse(p.value)));
+    if(cats)setCategories(JSON.parse(cats.value));
+    if(key)setApiKey(key.value);
+    setLoaded(true);
+  },[]);
+
+  useEffect(()=>{if(loaded)ls.set("rb-recipes",JSON.stringify(recipes));},[recipes,loaded]);
+  useEffect(()=>{if(loaded)ls.set("rb-mealplan2",JSON.stringify(mealPlan));},[mealPlan,loaded]);
+  useEffect(()=>{if(loaded)ls.set("rb-checked",JSON.stringify(checked));},[checked,loaded]);
+  useEffect(()=>{if(loaded)ls.set("rb-picks",JSON.stringify([...picks]));},[picks,loaded]);
+  useEffect(()=>{if(loaded)ls.set("rb-categories",JSON.stringify(categories));},[categories,loaded]);
+  useEffect(()=>{if(loaded)ls.set("rb-apikey",apiKey);},[apiKey,loaded]);
+
+  const catColors={};
+  categories.forEach((c,i)=>{catColors[c]=CAT_PALETTE[i%CAT_PALETTE.length];});
+
+  const togglePick=(id,e)=>{e?.stopPropagation();setPicks(p=>{const n=new Set(p);n.has(id)?n.delete(id):n.add(id);return n;});};
+
+  const filtered=recipes.filter(r=>{
+    const q=search.toLowerCase();
+    return(!q||r.title.toLowerCase().includes(q)||r.description.toLowerCase().includes(q)||r.ingredients.some(i=>i.name.toLowerCase().includes(q)))
+      &&(activeCat==="All"||r.categories.includes(activeCat));
+  });
+
+  const openAdd=(tab="manual")=>{setForm(BLANK);setAddTab(tab);setShowAdd(true);};
+  const saveRecipe=(f)=>{setRecipes(p=>[{...(f||form),id:`r${Date.now()}`},...p]);setShowAdd(false);setForm(BLANK);};
+  const deleteRecipe=id=>{
+    setRecipes(p=>p.filter(r=>r.id!==id));
+    setMealPlan(p=>{const n={};Object.keys(p).forEach(k=>{n[k]=(p[k]||[]).filter(e=>!(e.type==="recipe"&&e.id===id));});return n;});
+    setPicks(p=>{const n=new Set(p);n.delete(id);return n;});
+    setSelected(null);
+  };
+
+  const onDragStart=(e,id)=>{setDragging(id);e.dataTransfer.effectAllowed="copy";};
+  const onDragEnd=()=>{setDragging(null);setOverSlot(null);};
+  const onDragOver=(e,key)=>{e.preventDefault();setOverSlot(key);};
+  const onDrop=(e,key)=>{e.preventDefault();if(!dragging)return;setMealPlan(p=>{const cur=p[key]||[];if(cur.some(e=>e.type==="recipe"&&e.id===dragging))return p;return{...p,[key]:[...cur,{type:"recipe",id:dragging}]};});setOverSlot(null);};
+  const removeSlotItem=(key,itemId)=>setMealPlan(p=>({...p,[key]:(p[key]||[]).filter(e=>e.id!==itemId)}));
+  const addTextItem=(key,text)=>{if(!text.trim())return;setMealPlan(p=>({...p,[key]:[...(p[key]||[]),{type:"text",text:text.trim(),id:`t${Date.now()}`}]}));};
+
+  const shoppingList={};
+  const allPlanItems=Object.values(mealPlan).flat().filter(e=>e?.type==="recipe");
+  const plannedIds=[...new Set(allPlanItems.map(e=>e.id))];
+  plannedIds.forEach(rid=>{const rec=recipes.find(r=>r.id===rid);if(!rec)return;rec.ingredients.forEach(ing=>{const cat=ing.category||"Other";if(!shoppingList[cat])shoppingList[cat]=[];const k=ing.name.toLowerCase();const ex=shoppingList[cat].find(i=>i.key===k);if(ex)ex.from.push(rec.title);else shoppingList[cat].push({key:k,name:ing.name,amount:ing.amount,unit:ing.unit,from:[rec.title]});});});
+  const freeTextItems=[];
+  DAYS.forEach(day=>MEAL_SLOTS.forEach(slot=>{const key=`${day}-${slot}`;(mealPlan[key]||[]).filter(e=>e?.type==="text").forEach(e=>freeTextItems.push({text:e.text,day,slot}));}));
+  const pickedRecipes=recipes.filter(r=>picks.has(r.id));
+
+  return (
+    <div style={{fontFamily:"'Segoe UI',system-ui,sans-serif",background:"#FFFBF7",minHeight:"100vh",display:"flex",flexDirection:"column"}}>
+      <header style={{background:"#fff",borderBottom:"1px solid #F0EAE2",padding:"0 20px",display:"flex",alignItems:"center",justifyContent:"space-between",height:60,position:"sticky",top:0,zIndex:100,gap:12}}>
+        <div style={{display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
+          <span style={{fontSize:26}}>🍴</span>
+          <div>
+            <div style={{fontWeight:800,fontSize:16,color:"#2D1B0E"}}>My Recipe Book</div>
+            <div style={{fontSize:10,color:"#A08060"}}>{recipes.length} recipes saved</div>
+          </div>
+        </div>
+        <nav style={{display:"flex",gap:4,flex:1,justifyContent:"center"}}>
+          {[{id:"library",label:"Library",icon:"📚"},{id:"planner",label:"Meal Planner",icon:"📅"},{id:"shopping",label:"Shopping List",icon:"🛒"}].map(n=>(
+            <button key={n.id} onClick={()=>setView(n.id)} style={{padding:"7px 16px",borderRadius:20,border:"none",cursor:"pointer",fontSize:13,fontWeight:700,background:view===n.id?"#E8673A":"transparent",color:view===n.id?"#fff":"#7A5C40"}}>{n.icon} {n.label}</button>
+          ))}
+        </nav>
+        <div style={{display:"flex",gap:8,flexShrink:0,alignItems:"center"}}>
+          {view==="library"&&picks.size>0&&<div style={{fontSize:12,color:"#E8673A",fontWeight:700}}>{picks.size} picked ✓</div>}
+          {view==="library"&&<>
+            <button onClick={()=>openAdd("link")} style={{background:"#fff",color:"#E8673A",border:"2px solid #E8673A",borderRadius:20,padding:"6px 14px",fontWeight:700,fontSize:13,cursor:"pointer"}}>🔗 From Link</button>
+            <button onClick={()=>openAdd("manual")} style={{background:"#E8673A",color:"#fff",border:"none",borderRadius:20,padding:"7px 16px",fontWeight:700,fontSize:13,cursor:"pointer"}}>+ Add Recipe</button>
+          </>}
+          <button onClick={()=>setShowCatMgr(true)} style={{background:"none",border:"1.5px solid #E0D4C8",borderRadius:20,padding:"6px 10px",fontSize:13,cursor:"pointer",color:"#7A5C40"}}>⚙️</button>
+          <button onClick={()=>setShowSettings(true)} title="API Key Settings" style={{background:apiKey?"#E8F5E9":"#FFF5F0",border:`1.5px solid ${apiKey?"#A5D6A7":"#FFD0B8"}`,borderRadius:20,padding:"6px 10px",fontSize:13,cursor:"pointer",color:apiKey?"#388E3C":"#E8673A"}}>🔑</button>
+        </div>
+      </header>
+
+      {/* LIBRARY */}
+      {view==="library"&&(
+        <div style={{flex:1,padding:"20px",maxWidth:1100,margin:"0 auto",width:"100%"}}>
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍  Search recipes, ingredients..." style={{width:"100%",padding:"11px 16px",borderRadius:12,border:"1.5px solid #E8DDD4",fontSize:14,background:"#fff",outline:"none",color:"#2D1B0E",boxSizing:"border-box",marginBottom:12}}/>
+          <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:20}}>
+            {["All",...categories].map(cat=>(
+              <button key={cat} onClick={()=>setActiveCat(cat)} style={{padding:"5px 12px",borderRadius:16,border:"1.5px solid",borderColor:activeCat===cat?"#E8673A":"#E0D4C8",background:activeCat===cat?"#E8673A":"#fff",color:activeCat===cat?"#fff":"#6B4F35",fontSize:12,fontWeight:700,cursor:"pointer"}}>{cat==="Baby/Ruby Meals"?"👶 Ruby Meals":cat}</button>
+            ))}
+          </div>
+          {picks.size>0&&<div style={{background:"#FFF5F0",border:"1.5px solid #FFD0B8",borderRadius:12,padding:"10px 14px",marginBottom:18,display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+            <span style={{fontSize:12,fontWeight:800,color:"#E8673A"}}>📋 This week's picks:</span>
+            {pickedRecipes.map(r=><span key={r.id} style={{fontSize:12,background:"#fff",border:"1.5px solid #FFB89A",borderRadius:10,padding:"2px 9px",color:"#C04A1A",fontWeight:700}}>{r.emoji} {r.title}</span>)}
+            <button onClick={()=>setPicks(new Set())} style={{marginLeft:"auto",fontSize:11,color:"#A08060",background:"none",border:"none",cursor:"pointer",fontWeight:700}}>Clear all</button>
+          </div>}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(240px,1fr))",gap:18}}>
+            {filtered.map(r=><RecipeCard key={r.id} r={r} picked={picks.has(r.id)} catColors={catColors} onTogglePick={e=>togglePick(r.id,e)} onClick={()=>setSelected(r)} onDragStart={e=>onDragStart(e,r.id)} onDragEnd={onDragEnd}/>)}
+          </div>
+        </div>
+      )}
+
+      {/* PLANNER */}
+      {view==="planner"&&(
+        <div style={{flex:1,display:"flex",overflow:"hidden",height:"calc(100vh - 60px)"}}>
+          <div style={{width:240,minWidth:240,background:"#fff",borderRight:"1px solid #F0EAE2",display:"flex",flexDirection:"column",overflow:"hidden"}}>
+            <div style={{display:"flex",borderBottom:"1px solid #F0EAE2",flexShrink:0}}>
+              {[{id:"picks",label:`⭐ Picks${pickedRecipes.length?` (${pickedRecipes.length})`:""}`},{id:"all",label:"All Recipes"}].map(t=>(
+                <button key={t.id} onClick={()=>setSidebarTab(t.id)} style={{flex:1,padding:"10px 4px",border:"none",background:sidebarTab===t.id?"#FFF5F0":"transparent",color:sidebarTab===t.id?"#E8673A":"#7A5C40",fontWeight:700,fontSize:11,cursor:"pointer",borderBottom:sidebarTab===t.id?"2px solid #E8673A":"2px solid transparent"}}>{t.label}</button>
+              ))}
+            </div>
+            <div style={{padding:"10px 10px 4px",flexShrink:0}}>
+              <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 Search..." style={{width:"100%",padding:"7px 10px",borderRadius:8,border:"1.5px solid #E8DDD4",fontSize:12,outline:"none",boxSizing:"border-box"}}/>
+            </div>
+            <div style={{overflowY:"auto",flex:1,padding:"4px 10px 10px"}}>
+              {sidebarTab==="picks"&&pickedRecipes.length===0&&<div style={{textAlign:"center",padding:"28px 12px",color:"#B09070"}}>
+                <div style={{fontSize:28,marginBottom:8}}>⭐</div>
+                <div style={{fontSize:12,fontWeight:700}}>No picks yet</div>
+                <div style={{fontSize:11,marginTop:4,lineHeight:1.5}}>Go to the Library and star recipes</div>
+                <button onClick={()=>setView("library")} style={{marginTop:10,fontSize:11,color:"#E8673A",background:"none",border:"1.5px solid #E8673A",borderRadius:8,padding:"5px 10px",cursor:"pointer",fontWeight:700}}>Go to Library</button>
+              </div>}
+              {(sidebarTab==="picks"?pickedRecipes.filter(r=>{const q=search.toLowerCase();return!q||r.title.toLowerCase().includes(q);}):filtered).map(r=>(
+                <SidebarCard key={r.id} r={r} dragging={dragging} onDragStart={e=>onDragStart(e,r.id)} onDragEnd={onDragEnd}/>
+              ))}
+            </div>
+            <div style={{padding:"8px 10px",borderTop:"1px solid #F0EAE2",fontSize:10,color:"#B09070",flexShrink:0}}>Drag recipes onto the calendar →</div>
+          </div>
+          <div style={{flex:1,overflowX:"auto",overflowY:"auto",padding:"16px 20px"}}>
+            <h2 style={{margin:"0 0 14px",color:"#2D1B0E",fontSize:18,fontWeight:800}}>📅 Weekly Meal Plan</h2>
+            <div style={{minWidth:700}}>
+              <div style={{display:"grid",gridTemplateColumns:"80px repeat(7,1fr)",gap:6,marginBottom:6}}>
+                <div/>{DAYS.map(d=><div key={d} style={{textAlign:"center",fontWeight:800,fontSize:12,color:"#6B4F35",padding:"3px 0"}}>{d.slice(0,3).toUpperCase()}</div>)}
+              </div>
+              {MEAL_SLOTS.map(slot=>(
+                <div key={slot} style={{display:"grid",gridTemplateColumns:"80px repeat(7,1fr)",gap:6,marginBottom:6}}>
+                  <div style={{display:"flex",alignItems:"flex-start",justifyContent:"flex-end",paddingRight:8,paddingTop:8,fontSize:11,fontWeight:800,color:SLOT_STYLE[slot]?.text,whiteSpace:"nowrap"}}>{slot==="Ruby Meals"?"👶 Ruby":slot}</div>
+                  {DAYS.map(day=>{const key=`${day}-${slot}`;const items=mealPlan[key]||[];const isOver=overSlot===key;
+                    return <PlannerCell key={key} items={items} recipes={recipes} isOver={isOver} slot={slot}
+                      onDragOver={e=>onDragOver(e,key)} onDrop={e=>onDrop(e,key)}
+                      onRemove={id=>removeSlotItem(key,id)} onAddText={t=>addTextItem(key,t)} onClickRecipe={r=>setSelected(r)}/>;
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SHOPPING */}
+      {view==="shopping"&&(
+        <div style={{flex:1,maxWidth:640,margin:"0 auto",padding:"20px",width:"100%"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:18}}>
+            <h2 style={{margin:0,color:"#2D1B0E",fontSize:20,fontWeight:800}}>🛒 Shopping List</h2>
+            <button onClick={()=>setChecked({})} style={{background:"none",border:"1.5px solid #E0D4C8",borderRadius:8,padding:"5px 12px",fontSize:12,color:"#7A5C40",cursor:"pointer",fontWeight:700}}>Clear checks</button>
+          </div>
+          {plannedIds.length===0&&freeTextItems.length===0?(
+            <div style={{textAlign:"center",padding:"60px 20px",color:"#B09070"}}>
+              <div style={{fontSize:48,marginBottom:12}}>📋</div>
+              <div style={{fontSize:16,fontWeight:700}}>Your shopping list is empty</div>
+              <button onClick={()=>setView("planner")} style={{marginTop:14,background:"#E8673A",color:"#fff",border:"none",borderRadius:20,padding:"9px 22px",fontWeight:700,cursor:"pointer",fontSize:13}}>Go to Meal Planner →</button>
+            </div>
+          ):(<>
+            <div style={{fontSize:12,color:"#A08060",marginBottom:14}}>Based on {plannedIds.length} recipe{plannedIds.length!==1?"s":""}{freeTextItems.length>0?` + ${freeTextItems.length} extra item${freeTextItems.length!==1?"s":""}`:""}</div>
+            {freeTextItems.length>0&&<div style={{marginBottom:18}}>
+              <div style={{fontWeight:800,fontSize:12,color:"#6B4F35",marginBottom:6,textTransform:"uppercase",letterSpacing:"0.8px"}}>📝 Extra Items</div>
+              <div style={{background:"#fff",borderRadius:12,border:"1px solid #F0EAE2",overflow:"hidden"}}>
+                {freeTextItems.map((item,i)=>{const ck=`ft-${i}-${item.text}`;return(
+                  <div key={i} onClick={()=>setChecked(p=>({...p,[ck]:!p[ck]}))} style={{display:"flex",alignItems:"center",gap:12,padding:"11px 14px",borderBottom:i<freeTextItems.length-1?"1px solid #F0EAE2":"none",cursor:"pointer"}}>
+                    <Checkbox checked={checked[ck]}/>
+                    <span style={{flex:1,fontSize:14,color:checked[ck]?"#B09070":"#2D1B0E",textDecoration:checked[ck]?"line-through":"none"}}>{item.text}</span>
+                    <span style={{fontSize:10,color:"#C0A880",whiteSpace:"nowrap"}}>{item.day.slice(0,3)} · {item.slot==="Ruby Meals"?"Ruby":item.slot}</span>
+                  </div>);})}
+              </div>
+            </div>}
+            {ING_CATS.map(cat=>{const items=shoppingList[cat];if(!items?.length)return null;return(
+              <div key={cat} style={{marginBottom:18}}>
+                <div style={{fontWeight:800,fontSize:12,color:"#6B4F35",marginBottom:6,textTransform:"uppercase",letterSpacing:"0.8px"}}>{cat}</div>
+                <div style={{background:"#fff",borderRadius:12,border:"1px solid #F0EAE2",overflow:"hidden"}}>
+                  {items.map((item,i)=>{const ck=item.key;return(
+                    <div key={ck} onClick={()=>setChecked(p=>({...p,[ck]:!p[ck]}))} style={{display:"flex",alignItems:"center",gap:12,padding:"11px 14px",borderBottom:i<items.length-1?"1px solid #F0EAE2":"none",cursor:"pointer"}}>
+                      <Checkbox checked={checked[ck]}/>
+                      <div style={{flex:1}}><span style={{fontSize:14,color:checked[ck]?"#B09070":"#2D1B0E",textDecoration:checked[ck]?"line-through":"none"}}>{item.name}</span>{(item.amount||item.unit)&&<span style={{fontSize:12,color:"#A08060",marginLeft:6}}>{item.amount} {item.unit}</span>}</div>
+                      <div style={{fontSize:10,color:"#C0A880",textAlign:"right",maxWidth:120,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{item.from.join(", ")}</div>
+                    </div>);})}
+                </div>
+              </div>);})}
+          </>)}
+        </div>
+      )}
+
+      {selected&&<Overlay onClose={()=>setSelected(null)}><RecipeDetail recipe={selected} catColors={catColors} onDelete={()=>deleteRecipe(selected.id)} onClose={()=>setSelected(null)}/></Overlay>}
+      {showAdd&&<Overlay onClose={()=>setShowAdd(false)}><AddModal tab={addTab} setTab={setAddTab} form={form} setForm={setForm} categories={categories} apiKey={apiKey} onSave={saveRecipe} onClose={()=>setShowAdd(false)}/></Overlay>}
+      {showCatMgr&&<Overlay onClose={()=>setShowCatMgr(false)}><CategoryManager categories={categories} catColors={catColors} recipes={recipes} onChange={setCategories} onClose={()=>setShowCatMgr(false)}/></Overlay>}
+      {showSettings&&<Overlay onClose={()=>setShowSettings(false)}>
+        <div style={{width:380,background:"#fff",borderRadius:16,padding:"24px",boxShadow:"0 20px 60px rgba(0,0,0,0.25)"}}>
+          <div style={{fontWeight:800,fontSize:17,color:"#2D1B0E",marginBottom:6}}>🔑 API Key Settings</div>
+          <p style={{fontSize:13,color:"#7A5C40",lineHeight:1.6,marginBottom:16}}>To use the "Add from Link" feature, you need an Anthropic API key. Get one free at <a href="https://console.anthropic.com" target="_blank" style={{color:"#E8673A"}}>console.anthropic.com</a>. Your key is stored only in your browser.</p>
+          <input value={apiKey} onChange={e=>setApiKey(e.target.value)} type="password" placeholder="sk-ant-..." style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #E0D4C8",fontSize:13,outline:"none",boxSizing:"border-box",marginBottom:16,fontFamily:"monospace"}}/>
+          <div style={{display:"flex",justifyContent:"flex-end",gap:10}}>
+            <button onClick={()=>setShowSettings(false)} style={{background:"none",border:"1.5px solid #E0D4C8",borderRadius:8,padding:"9px 18px",color:"#7A5C40",fontWeight:700,fontSize:13,cursor:"pointer"}}>Cancel</button>
+            <button onClick={()=>setShowSettings(false)} style={{background:"#E8673A",border:"none",borderRadius:8,padding:"9px 22px",color:"#fff",fontWeight:800,fontSize:13,cursor:"pointer"}}>Save</button>
+          </div>
+        </div>
+      </Overlay>}
+    </div>
+  );
+}
+
+function CategoryManager({categories,catColors,recipes,onChange,onClose}) {
+  const [cats,setCats]=useState([...categories]);
+  const [newCat,setNewCat]=useState("");
+  const [editing,setEditing]=useState(null);
+  const [editVal,setEditVal]=useState("");
+  const [confirm,setConfirm]=useState(null);
+  const inputRef=useRef();
+  const addCat=()=>{const v=newCat.trim();if(!v||cats.includes(v))return;setCats(p=>[...p,v]);setNewCat("");};
+  const startEdit=(i)=>{setEditing(i);setEditVal(cats[i]);setTimeout(()=>inputRef.current?.focus(),50);};
+  const saveEdit=(i)=>{const v=editVal.trim();if(!v||(cats.includes(v)&&v!==cats[i])){setEditing(null);return;}setCats(p=>p.map((c,idx)=>idx===i?v:c));setEditing(null);};
+  const deleteCat=(i)=>{const cat=cats[i];const used=recipes.filter(r=>r.categories.includes(cat)).length;if(used>0){setConfirm({i,cat,used});return;}setCats(p=>p.filter((_,idx)=>idx!==i));};
+  const confirmDelete=()=>{setCats(p=>p.filter((_,idx)=>idx!==confirm.i));setConfirm(null);};
+  const moveUp=(i)=>{if(i===0)return;setCats(p=>{const a=[...p];[a[i-1],a[i]]=[a[i],a[i-1]];return a;});};
+  const moveDown=(i)=>{if(i===cats.length-1)return;setCats(p=>{const a=[...p];[a[i],a[i+1]]=[a[i+1],a[i]];return a;});};
+  return (
+    <div style={{width:420,maxWidth:"95vw",maxHeight:"85vh",background:"#fff",borderRadius:16,boxShadow:"0 20px 60px rgba(0,0,0,0.25)",display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <div style={{padding:"18px 20px 14px",borderBottom:"1px solid #F0EAE2",flexShrink:0}}>
+        <div style={{fontWeight:800,fontSize:17,color:"#2D1B0E",marginBottom:2}}>⚙️ Manage Categories</div>
+        <div style={{fontSize:12,color:"#A08060"}}>Add, rename, reorder, or delete your recipe categories.</div>
+      </div>
+      <div style={{overflowY:"auto",flex:1,padding:"14px 20px"}}>
+        <div style={{display:"flex",gap:8,marginBottom:18}}>
+          <input value={newCat} onChange={e=>setNewCat(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addCat()} placeholder="New category name..." style={{flex:1,padding:"9px 12px",borderRadius:10,border:"1.5px solid #E0D4C8",fontSize:13,outline:"none",fontFamily:"inherit"}}/>
+          <button onClick={addCat} disabled={!newCat.trim()} style={{background:newCat.trim()?"#E8673A":"#D0C0B0",color:"#fff",border:"none",borderRadius:10,padding:"9px 16px",fontWeight:700,fontSize:13,cursor:newCat.trim()?"pointer":"not-allowed"}}>+ Add</button>
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:6}}>
+          {cats.map((cat,i)=>{const used=recipes.filter(r=>r.categories.includes(cat)).length;const isEditing=editing===i;return(
+            <div key={i} style={{display:"flex",alignItems:"center",gap:8,padding:"9px 12px",borderRadius:10,background:"#FAFAF8",border:"1.5px solid #F0EAE2"}}>
+              <div style={{width:12,height:12,borderRadius:"50%",background:catColors[cat]||"#E0D4C8",flexShrink:0}}/>
+              {isEditing?<input ref={inputRef} value={editVal} onChange={e=>setEditVal(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")saveEdit(i);if(e.key==="Escape")setEditing(null);}} onBlur={()=>saveEdit(i)} style={{flex:1,padding:"4px 8px",borderRadius:7,border:"1.5px solid #E8673A",fontSize:13,outline:"none",fontFamily:"inherit"}}/>
+              :<span style={{flex:1,fontSize:13,fontWeight:700,color:"#2D1B0E"}}>{cat==="Baby/Ruby Meals"?"👶 "+cat:cat}</span>}
+              {used>0&&!isEditing&&<span style={{fontSize:10,color:"#A08060",background:"#F0EAE2",borderRadius:8,padding:"2px 6px",whiteSpace:"nowrap"}}>{used} recipe{used!==1?"s":""}</span>}
+              {!isEditing&&<>
+                <button onClick={()=>moveUp(i)} disabled={i===0} style={{background:"none",border:"none",cursor:i===0?"default":"pointer",color:i===0?"#DDD":"#A08060",fontSize:13,padding:"0 2px"}}>↑</button>
+                <button onClick={()=>moveDown(i)} disabled={i===cats.length-1} style={{background:"none",border:"none",cursor:i===cats.length-1?"default":"pointer",color:i===cats.length-1?"#DDD":"#A08060",fontSize:13,padding:"0 2px"}}>↓</button>
+                <button onClick={()=>startEdit(i)} style={{background:"none",border:"none",cursor:"pointer",color:"#7A9CC0",fontSize:13,padding:"0 3px"}}>✏️</button>
+                <button onClick={()=>deleteCat(i)} style={{background:"none",border:"none",cursor:"pointer",color:"#CC7777",fontSize:13,padding:"0 3px"}}>🗑</button>
+              </>}
+            </div>);})}
+        </div>
+      </div>
+      {confirm&&<div style={{margin:"0 20px",padding:"12px 14px",background:"#FFF5F5",border:"1.5px solid #FFCCCC",borderRadius:10,fontSize:13,color:"#CC4444",flexShrink:0}}>
+        <div style={{fontWeight:700,marginBottom:6}}>⚠️ "{confirm.cat}" is used in {confirm.used} recipe{confirm.used!==1?"s":""}.</div>
+        <div style={{marginBottom:10}}>Deleting will remove it from those recipes.</div>
+        <div style={{display:"flex",gap:8}}>
+          <button onClick={()=>setConfirm(null)} style={{flex:1,background:"none",border:"1.5px solid #E0D4C8",borderRadius:8,padding:"7px",fontWeight:700,fontSize:12,cursor:"pointer",color:"#7A5C40"}}>Cancel</button>
+          <button onClick={confirmDelete} style={{flex:1,background:"#CC4444",border:"none",borderRadius:8,padding:"7px",fontWeight:700,fontSize:12,cursor:"pointer",color:"#fff"}}>Delete Anyway</button>
+        </div>
+      </div>}
+      <div style={{padding:"14px 20px",borderTop:"1px solid #F0EAE2",display:"flex",justifyContent:"flex-end",gap:10,flexShrink:0}}>
+        <button onClick={onClose} style={{background:"none",border:"1.5px solid #E0D4C8",borderRadius:8,padding:"9px 18px",color:"#7A5C40",fontWeight:700,fontSize:13,cursor:"pointer"}}>Cancel</button>
+        <button onClick={()=>{onChange(cats);onClose();}} style={{background:"#E8673A",border:"none",borderRadius:8,padding:"9px 22px",color:"#fff",fontWeight:800,fontSize:13,cursor:"pointer"}}>Save Changes</button>
+      </div>
+    </div>
+  );
+}
+
+function AddModal({tab,setTab,form,setForm,categories,apiKey,onSave,onClose}) {
+  return (
+    <div style={{maxWidth:570,width:"100%",maxHeight:"92vh",display:"flex",flexDirection:"column",background:"#fff",borderRadius:16,boxShadow:"0 20px 60px rgba(0,0,0,0.25)",overflow:"hidden"}}>
+      <div style={{display:"flex",borderBottom:"1px solid #F0EAE2",flexShrink:0}}>
+        {[{id:"link",label:"🔗 Add from Link"},{id:"manual",label:"✏️ Manual Entry"}].map(t=>(
+          <button key={t.id} onClick={()=>setTab(t.id)} style={{flex:1,padding:"14px 8px",border:"none",background:tab===t.id?"#FFF5F0":"#fff",color:tab===t.id?"#E8673A":"#7A5C40",fontWeight:700,fontSize:13,cursor:"pointer",borderBottom:tab===t.id?"3px solid #E8673A":"3px solid transparent"}}>{t.label}</button>
+        ))}
+      </div>
+      <div style={{overflowY:"auto",flex:1}}>
+        {tab==="link"?<LinkImport categories={categories} apiKey={apiKey} onSave={onSave} onClose={onClose}/>
+          :<ManualForm form={form} setForm={setForm} categories={categories} onSave={()=>onSave()} onClose={onClose}/>}
+      </div>
+    </div>
+  );
+}
+
+function LinkImport({categories,apiKey,onSave,onClose}) {
+  const [url,setUrl]=useState("");const [text,setText]=useState("");const [mode,setMode]=useState("url");
+  const [status,setStatus]=useState("idle");const [preview,setPreview]=useState(null);const [err,setErr]=useState("");
+
+  const extract=async()=>{
+    const input=mode==="url"?url.trim():text.trim();
+    if(!input)return;
+    if(!apiKey){setErr("Please add your Anthropic API key first — click the 🔑 button in the top navigation.");setStatus("error");return;}
+    setStatus("loading");setErr("");
+    try {
+      const catList=categories.join(", ");
+      const jsonSchema=`{"title":"","description":"","emoji":"food emoji","color":"hex color","categories":["from: ${catList}"],"prepTime":"number","cookTime":"number","complexity":1,"ingredients":[{"name":"","amount":"","unit":"","category":"Produce|Dairy|Meat & Seafood|Grains|Pantry|Frozen|Other"}],"steps":[""],"notes":"","sourceUrl":""}`;
+      const prompt=mode==="url"
+        ?`Use web_search to fetch and read: ${input}\n\nExtract ALL recipe details. Return ONLY valid JSON matching this schema (no markdown):\n${jsonSchema}\nSet sourceUrl to "${input}".`
+        :`Extract all recipe info from this text. Return ONLY valid JSON (no markdown):\n${jsonSchema}\n\nText:\n${input}`;
+      const body={model:"claude-sonnet-4-20250514",max_tokens:2000,messages:[{role:"user",content:prompt}]};
+      if(mode==="url")body.tools=[{"type":"web_search_20250305","name":"web_search"}];
+      const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json","anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","x-api-key":apiKey},body:JSON.stringify(body)});
+      if(!res.ok){const t=await res.text();throw new Error(`API error ${res.status}: ${t}`);}
+      const data=await res.json();
+      let raw=(data.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+      if(!raw.trim()&&data.stop_reason==="tool_use"){
+        const tub=data.content.find(b=>b.type==="tool_use");
+        const fu=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json","anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true","x-api-key":apiKey},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:2000,tools:[{"type":"web_search_20250305","name":"web_search"}],messages:[{role:"user",content:prompt},{role:"assistant",content:data.content},{role:"user",content:[{type:"tool_result",tool_use_id:tub?.id,content:"Page fetched. Extract the recipe now."}]}]})});
+        const fd=await fu.json();raw=(fd.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+      }
+      const m=raw.match(/\{[\s\S]*\}/);if(!m)throw new Error("No JSON in response");
+      setPreview(JSON.parse(m[0]));setStatus("preview");
+    }catch(e){setErr(`Could not extract recipe: ${e.message}`);setStatus("error");}
+  };
+
+  if(status==="preview"&&preview)return <PreviewForm recipe={preview} categories={categories} onSave={onSave} onBack={()=>setStatus("idle")} onClose={onClose}/>;
+  return (
+    <div style={{padding:"22px"}}>
+      <h3 style={{margin:"0 0 6px",color:"#2D1B0E",fontSize:17,fontWeight:800}}>🔗 Add Recipe from Link or Text</h3>
+      <p style={{margin:"0 0 18px",fontSize:13,color:"#7A5C40",lineHeight:1.6}}>Paste a recipe URL and Claude will extract all the details automatically. For Instagram, use "Paste Text".</p>
+      <div style={{display:"flex",gap:8,marginBottom:16}}>
+        {[{id:"url",label:"🌐 Paste URL"},{id:"paste",label:"📋 Paste Text"}].map(m=>(
+          <button key={m.id} onClick={()=>setMode(m.id)} style={{flex:1,padding:"8px",borderRadius:10,border:"2px solid",borderColor:mode===m.id?"#E8673A":"#E0D4C8",background:mode===m.id?"#FFF5F0":"#fff",color:mode===m.id?"#E8673A":"#7A5C40",fontWeight:700,fontSize:12,cursor:"pointer"}}>{m.label}</button>
+        ))}
+      </div>
+      {mode==="url"?<><input value={url} onChange={e=>setUrl(e.target.value)} onKeyDown={e=>e.key==="Enter"&&extract()} placeholder="https://..." style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #E0D4C8",fontSize:13,outline:"none",boxSizing:"border-box",marginBottom:6}}/><p style={{margin:"0 0 14px",fontSize:11,color:"#A08060"}}>Works with AllRecipes, NYT Cooking, Bon Appétit, food blogs, and most public recipe sites.</p></>
+      :<><textarea value={text} onChange={e=>setText(e.target.value)} placeholder="Paste recipe text here — copy it from Instagram, a website, or anywhere else..." style={{width:"100%",padding:"10px 12px",borderRadius:10,border:"1.5px solid #E0D4C8",fontSize:13,outline:"none",boxSizing:"border-box",minHeight:140,resize:"vertical",fontFamily:"inherit",marginBottom:6}}/><p style={{margin:"0 0 14px",fontSize:11,color:"#A08060"}}>Copy the caption from Instagram, or paste any raw recipe text.</p></>}
+      {!apiKey&&<div style={{background:"#FFF8E1",border:"1px solid #FFD54F",borderRadius:8,padding:"10px 12px",fontSize:13,color:"#7A5C40",marginBottom:14}}>⚠️ Add your API key (🔑 button) to use this feature.</div>}
+      {status==="error"&&<div style={{background:"#FFF0F0",border:"1px solid #FFCCCC",borderRadius:8,padding:"10px 12px",fontSize:13,color:"#CC4444",marginBottom:14}}>{err}</div>}
+      {status==="loading"&&<div style={{textAlign:"center",padding:"20px",color:"#E8673A"}}><div style={{fontSize:28,marginBottom:8}}>⏳</div><div style={{fontSize:13,fontWeight:700}}>Extracting recipe...</div></div>}
+      <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:4}}>
+        <button onClick={onClose} style={{background:"none",border:"1.5px solid #E0D4C8",borderRadius:8,padding:"9px 18px",color:"#7A5C40",fontWeight:700,fontSize:13,cursor:"pointer"}}>Cancel</button>
+        <button onClick={extract} disabled={status==="loading"||(mode==="url"?!url.trim():!text.trim())} style={{background:(status==="loading"||(mode==="url"?!url.trim():!text.trim()))?"#D0C0B0":"#E8673A",border:"none",borderRadius:8,padding:"9px 22px",color:"#fff",fontWeight:800,fontSize:13,cursor:"pointer"}}>{status==="loading"?"Extracting…":"Extract Recipe ✨"}</button>
+      </div>
+    </div>
+  );
+}
+
+function PreviewForm({recipe,categories,onSave,onBack,onClose}) {
+  const [f,setF]=useState(recipe);
+  const upd=(k,v)=>setF(p=>({...p,[k]:v}));
+  const updIng=(i,k,v)=>{const a=[...f.ingredients];a[i]={...a[i],[k]:v};upd("ingredients",a);};
+  const updStep=(i,v)=>{const a=[...f.steps];a[i]=v;upd("steps",a);};
+  const togCat=cat=>upd("categories",f.categories.includes(cat)?f.categories.filter(c=>c!==cat):[...f.categories,cat]);
+  const SI={width:"100%",padding:"8px 10px",borderRadius:8,border:"1.5px solid #E0D4C8",fontSize:13,background:"#fff",boxSizing:"border-box",marginBottom:10,outline:"none",fontFamily:"inherit"};
+  return <div style={{padding:"22px"}}>
+    <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:16}}>
+      <div style={{width:44,height:44,borderRadius:12,background:f.color||"#E8673A",display:"flex",alignItems:"center",justifyContent:"center",fontSize:26}}>{f.emoji}</div>
+      <div><div style={{fontWeight:800,fontSize:16,color:"#2D1B0E"}}>{f.title}</div><div style={{fontSize:11,color:"#4CAF50",fontWeight:700}}>✅ Recipe extracted! Review and save.</div></div>
+    </div>
+    <Lbl>Title</Lbl><input value={f.title} onChange={e=>upd("title",e.target.value)} style={SI}/>
+    <Lbl>Description</Lbl><input value={f.description} onChange={e=>upd("description",e.target.value)} style={SI}/>
+    <Lbl>Categories</Lbl>
+    <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:12}}>{categories.map(cat=><button key={cat} onClick={()=>togCat(cat)} style={{padding:"4px 10px",borderRadius:14,border:"1.5px solid",borderColor:f.categories.includes(cat)?"#E8673A":"#E0D4C8",background:f.categories.includes(cat)?"#E8673A":"#fff",color:f.categories.includes(cat)?"#fff":"#6B4F35",fontSize:11,fontWeight:700,cursor:"pointer"}}>{cat}</button>)}</div>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginBottom:12}}>
+      <div><Lbl>Prep (min)</Lbl><input value={f.prepTime} onChange={e=>upd("prepTime",e.target.value)} style={{...SI,marginBottom:0}}/></div>
+      <div><Lbl>Cook (min)</Lbl><input value={f.cookTime} onChange={e=>upd("cookTime",e.target.value)} style={{...SI,marginBottom:0}}/></div>
+      <div><Lbl>Complexity</Lbl><select value={f.complexity} onChange={e=>upd("complexity",+e.target.value)} style={{...SI,marginBottom:0}}>{[1,2,3,4,5].map(v=><option key={v} value={v}>{COMPLEXITY[v].label}</option>)}</select></div>
+    </div>
+    <Lbl>Ingredients</Lbl>
+    {f.ingredients.map((ing,i)=><div key={i} style={{display:"grid",gridTemplateColumns:"2fr 1fr 1fr 1fr auto",gap:5,marginBottom:5}}>
+      <input value={ing.name} onChange={e=>updIng(i,"name",e.target.value)} placeholder="Name" style={{...SI,marginBottom:0}}/>
+      <input value={ing.amount} onChange={e=>updIng(i,"amount",e.target.value)} placeholder="Amt" style={{...SI,marginBottom:0}}/>
+      <input value={ing.unit} onChange={e=>updIng(i,"unit",e.target.value)} placeholder="Unit" style={{...SI,marginBottom:0}}/>
+      <select value={ing.category||"Produce"} onChange={e=>updIng(i,"category",e.target.value)} style={{padding:"8px 4px",borderRadius:8,border:"1.5px solid #E0D4C8",fontSize:11,background:"#fff"}}>{ING_CATS.map(c=><option key={c}>{c}</option>)}</select>
+      <button onClick={()=>upd("ingredients",f.ingredients.filter((_,idx)=>idx!==i))} style={{background:"none",border:"none",cursor:"pointer",color:"#CC7777",fontSize:15,padding:"0 2px"}}>✕</button>
+    </div>)}
+    <button onClick={()=>upd("ingredients",[...f.ingredients,{name:"",amount:"",unit:"",category:"Produce"}])} style={{fontSize:12,color:"#E8673A",background:"none",border:"1.5px dashed #E8673A",borderRadius:8,padding:"5px 12px",cursor:"pointer",marginBottom:12}}>+ Add Ingredient</button>
+    <Lbl>Steps</Lbl>
+    {f.steps.map((step,i)=><div key={i} style={{display:"flex",gap:7,marginBottom:7,alignItems:"flex-start"}}>
+      <div style={{width:21,height:21,borderRadius:"50%",background:"#E8673A",color:"#fff",fontSize:10,fontWeight:800,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,marginTop:8}}>{i+1}</div>
+      <textarea value={step} onChange={e=>updStep(i,e.target.value)} style={{flex:1,padding:"8px 10px",borderRadius:8,border:"1.5px solid #E0D4C8",fontSize:13,resize:"vertical",minHeight:38,fontFamily:"inherit",outline:"none"}}/>
+      <button onClick={()=>upd("steps",f.steps.filter((_,idx)=>idx!==i))} style={{background:"none",border:"none",cursor:"pointer",color:"#CC7777",fontSize:15,marginTop:8,padding:"0 2px"}}>✕</button>
+    </div>)}
+    <button onClick={()=>upd("steps",[...f.steps,""])} style={{fontSize:12,color:"#E8673A",background:"none",border:"1.5px dashed #E8673A",borderRadius:8,padding:"5px 12px",cursor:"pointer",marginBottom:12}}>+ Add Step</button>
+    <Lbl>Notes</Lbl><textarea value={f.notes} onChange={e=>upd("notes",e.target.value)} style={{...SI,resize:"vertical",minHeight:55}}/>
+    {f.sourceUrl&&<div style={{fontSize:11,color:"#A08060",marginBottom:12}}>Source: <a href={f.sourceUrl} target="_blank" style={{color:"#E8673A"}}>{f.sourceUrl.slice(0,55)}</a></div>}
+    <div style={{display:"flex",justifyContent:"space-between",gap:10,marginTop:8}}>
+      <button onClick={onBack} style={{background:"none",border:"1.5px solid #E0D4C8",borderRadius:8,padding:"9px 18px",color:"#7A5C40",fontWeight:700,fontSize:13,cursor:"pointer"}}>← Back</button>
+      <button onClick={()=>onSave(f)} style={{background:"#E8673A",border:"none",borderRadius:8,padding:"9px 22px",color:"#fff",fontWeight:800,fontSize:13,cursor:"pointer"}}>Save to Library ✓</button>
+    </div>
+  </div>;
+}
+
+function ManualForm({form,setForm,categories,onSave,onClose}) {
+  const upd=(k,v)=>setForm(p=>({...p,[k]:v}));
+  const updIng=(i,k,v)=>{const a=[...form.ingredients];a[i]={...a[i],[k]:v};upd("ingredients",a);};
+  const updStep=(i,v)=>{const a=[...form.steps];a[i]=v;upd("steps",a);};
+  const togCat=cat=>upd("categories",form.categories.includes(cat)?form.categories.filter(c=>c!==cat):[...form.categories,cat]);
+  const SI={width:"100%",padding:"8px 10px",borderRadius:8,border:"1.5px solid #E0D4C8",fontSize:13,background:"#fff",boxSizing:"border-box",marginBottom:10,outline:"none",fontFamily:"inherit"};
+  return <div style={{padding:"22px"}}>
+    <Lbl>Title</Lbl><input value={form.title} onChange={e=>upd("title",e.target.value)} placeholder="Recipe name" style={SI}/>
+    <Lbl>Emoji & Color</Lbl>
+    <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
+      <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>{EMOJIS.map(e=><button key={e} onClick={()=>upd("emoji",e)} style={{fontSize:18,padding:"3px 5px",borderRadius:7,border:`2px solid ${form.emoji===e?"#E8673A":"transparent"}`,background:form.emoji===e?"#FFF0E8":"transparent",cursor:"pointer"}}>{e}</button>)}</div>
+      <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{PALETTE.map(c=><button key={c} onClick={()=>upd("color",c)} style={{width:22,height:22,borderRadius:"50%",background:c,border:form.color===c?"3px solid #2D1B0E":"3px solid transparent",cursor:"pointer"}}/>)}</div>
+    </div>
+    <Lbl>Description</Lbl><input value={form.description} onChange={e=>upd("description",e.target.value)} placeholder="Brief description" style={SI}/>
+    <Lbl>Categories</Lbl>
+    <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:12}}>{categories.map(cat=><button key={cat} onClick={()=>togCat(cat)} style={{padding:"4px 10px",borderRadius:14,border:"1.5px solid",borderColor:form.categories.includes(cat)?"#E8673A":"#E0D4C8",background:form.categories.includes(cat)?"#E8673A":"#fff",color:form.categories.includes(cat)?"#fff":"#6B4F35",fontSize:11,fontWeight:700,cursor:"pointer"}}>{cat==="Baby/Ruby Meals"?"👶 Ruby":cat}</button>)}</div>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginBottom:4}}>
+      <div><Lbl>Prep (min)</Lbl><input value={form.prepTime} onChange={e=>upd("prepTime",e.target.value)} placeholder="5" style={{...SI,marginBottom:0}}/></div>
+      <div><Lbl>Cook (min)</Lbl><input value={form.cookTime} onChange={e=>upd("cookTime",e.target.value)} placeholder="20" style={{...SI,marginBottom:0}}/></div>
+      <div><Lbl>Complexity</Lbl><select value={form.complexity} onChange={e=>upd("complexity",+e.target.value)} style={{...SI,marginBottom:0}}>{[1,2,3,4,5].map(v=><option key={v} value={v}>{COMPLEXITY[v].label}</option>)}</select></div>
+    </div>
+    <div style={{marginTop:12}}><Lbl>Ingredients</Lbl></div>
+    {form.ingredients.map((ing,i)=><div key={i} style={{display:"grid",gridTemplateColumns:"2fr 1fr 1fr 1fr auto",gap:5,marginBottom:5}}>
+      <input value={ing.name} onChange={e=>updIng(i,"name",e.target.value)} placeholder="Name" style={{...SI,marginBottom:0}}/>
+      <input value={ing.amount} onChange={e=>updIng(i,"amount",e.target.value)} placeholder="Amt" style={{...SI,marginBottom:0}}/>
+      <input value={ing.unit} onChange={e=>updIng(i,"unit",e.target.value)} placeholder="Unit" style={{...SI,marginBottom:0}}/>
+      <select value={ing.category} onChange={e=>updIng(i,"category",e.target.value)} style={{padding:"8px 4px",borderRadius:8,border:"1.5px solid #E0D4C8",fontSize:11,background:"#fff"}}>{ING_CATS.map(c=><option key={c}>{c}</option>)}</select>
+      <button onClick={()=>upd("ingredients",form.ingredients.filter((_,idx)=>idx!==i))} style={{background:"none",border:"none",cursor:"pointer",color:"#CC7777",fontSize:15,padding:"0 2px"}}>✕</button>
+    </div>)}
+    <button onClick={()=>upd("ingredients",[...form.ingredients,{name:"",amount:"",unit:"",category:"Produce"}])} style={{fontSize:12,color:"#E8673A",background:"none",border:"1.5px dashed #E8673A",borderRadius:8,padding:"5px 12px",cursor:"pointer",marginBottom:12}}>+ Add Ingredient</button>
+    <Lbl>Steps</Lbl>
+    {form.steps.map((step,i)=><div key={i} style={{display:"flex",gap:7,marginBottom:7,alignItems:"flex-start"}}>
+      <div style={{width:21,height:21,borderRadius:"50%",background:"#E8673A",color:"#fff",fontSize:10,fontWeight:800,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,marginTop:8}}>{i+1}</div>
+      <textarea value={step} onChange={e=>updStep(i,e.target.value)} placeholder={`Step ${i+1}`} style={{flex:1,padding:"8px 10px",borderRadius:8,border:"1.5px solid #E0D4C8",fontSize:13,resize:"vertical",minHeight:38,fontFamily:"inherit",outline:"none"}}/>
+      <button onClick={()=>upd("steps",form.steps.filter((_,idx)=>idx!==i))} style={{background:"none",border:"none",cursor:"pointer",color:"#CC7777",fontSize:15,marginTop:8,padding:"0 2px"}}>✕</button>
+    </div>)}
+    <button onClick={()=>upd("steps",[...form.steps,""])} style={{fontSize:12,color:"#E8673A",background:"none",border:"1.5px dashed #E8673A",borderRadius:8,padding:"5px 12px",cursor:"pointer",marginBottom:12}}>+ Add Step</button>
+    <Lbl>Notes (optional)</Lbl><textarea value={form.notes} onChange={e=>upd("notes",e.target.value)} placeholder="Tips, variations, substitutions..." style={{...SI,resize:"vertical",minHeight:55}}/>
+    <Lbl>Source URL (optional)</Lbl><input value={form.sourceUrl} onChange={e=>upd("sourceUrl",e.target.value)} placeholder="https://..." style={SI}/>
+    <div style={{display:"flex",justifyContent:"flex-end",gap:10,marginTop:6}}>
+      <button onClick={onClose} style={{background:"none",border:"1.5px solid #E0D4C8",borderRadius:8,padding:"9px 18px",color:"#7A5C40",fontWeight:700,fontSize:13,cursor:"pointer"}}>Cancel</button>
+      <button onClick={onSave} disabled={!form.title} style={{background:form.title?"#E8673A":"#D0C0B0",border:"none",borderRadius:8,padding:"9px 22px",color:"#fff",fontWeight:800,fontSize:13,cursor:form.title?"pointer":"not-allowed"}}>Save Recipe</button>
+    </div>
+  </div>;
+}
+
+function PlannerCell({items,recipes,isOver,slot,onDragOver,onDrop,onRemove,onAddText,onClickRecipe}) {
+  const [typing,setTyping]=useState(false);const [txt,setTxt]=useState("");const inputRef=useRef();
+  useEffect(()=>{if(typing)inputRef.current?.focus();},[typing]);
+  const submit=()=>{onAddText(txt);setTxt("");setTyping(false);};
+  return <div onDragOver={onDragOver} onDrop={onDrop} style={{minHeight:70,borderRadius:10,border:`2px ${isOver?"solid":"dashed"}`,borderColor:isOver?"#E8673A":items.length?SLOT_STYLE[slot]?.border:"#DDD4C8",background:isOver?"#FFF0E8":items.length?SLOT_STYLE[slot]?.bg:"#FAFAF8",padding:"5px 6px",display:"flex",flexDirection:"column",gap:4,transition:"all 0.1s"}}>
+    {items.map(item=>{
+      if(item.type==="recipe"){const rec=recipes.find(r=>r.id===item.id);if(!rec)return null;
+        return <div key={item.id} onClick={()=>onClickRecipe(rec)} style={{display:"flex",alignItems:"center",gap:5,background:"#fff",borderRadius:7,padding:"4px 6px",cursor:"pointer",border:"1px solid #EEE4D8"}}>
+          <span style={{fontSize:14,flexShrink:0}}>{rec.emoji}</span>
+          <span style={{fontSize:11,fontWeight:700,color:"#2D1B0E",flex:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{rec.title}</span>
+          <button onClick={e=>{e.stopPropagation();onRemove(item.id);}} style={{background:"none",border:"none",cursor:"pointer",color:"#B09070",fontSize:12,padding:0,flexShrink:0}}>✕</button>
+        </div>;}
+      return <div key={item.id} style={{display:"flex",alignItems:"center",gap:5,background:"#fff",borderRadius:7,padding:"4px 6px",border:"1px dashed #D0C8C0"}}>
+        <span style={{fontSize:11,color:"#5A4030",flex:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>📝 {item.text}</span>
+        <button onClick={()=>onRemove(item.id)} style={{background:"none",border:"none",cursor:"pointer",color:"#B09070",fontSize:12,padding:0,flexShrink:0}}>✕</button>
+      </div>;})}
+    {typing?<div style={{display:"flex",gap:3}}><input ref={inputRef} value={txt} onChange={e=>setTxt(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")submit();if(e.key==="Escape"){setTyping(false);setTxt("");}}} placeholder="Type & press Enter" style={{flex:1,fontSize:11,padding:"4px 6px",borderRadius:6,border:"1.5px solid #E8673A",outline:"none",minWidth:0}}/><button onClick={submit} style={{background:"#E8673A",color:"#fff",border:"none",borderRadius:6,padding:"2px 6px",fontSize:11,cursor:"pointer",fontWeight:700}}>+</button></div>
+    :<button onClick={()=>setTyping(true)} style={{background:"none",border:"none",cursor:"pointer",fontSize:10,color:"#C0A880",textAlign:"left",padding:"2px 2px",display:"flex",alignItems:"center",gap:3}}><span style={{fontSize:13}}>＋</span>{items.length===0?"drop or type here":"add more"}</button>}
+  </div>;
+}
+
+function SidebarCard({r,dragging,onDragStart,onDragEnd}) {
+  return <div draggable onDragStart={onDragStart} onDragEnd={onDragEnd} style={{padding:"8px 10px",borderRadius:10,background:"#FFFBF7",border:"1.5px solid #F0EAE2",cursor:"grab",display:"flex",alignItems:"center",gap:9,opacity:dragging===r.id?0.4:1,marginBottom:6}}>
+    <div style={{width:32,height:32,borderRadius:8,background:r.color||"#E8673A",display:"flex",alignItems:"center",justifyContent:"center",fontSize:17,flexShrink:0}}>{r.emoji}</div>
+    <div style={{overflow:"hidden"}}><div style={{fontWeight:700,fontSize:12,color:"#2D1B0E",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{r.title}</div><div style={{fontSize:10,color:"#A08060"}}>{COMPLEXITY[r.complexity]?.label}{r.cookTime?` · ${r.cookTime}min`:""}</div></div>
+  </div>;
+}
+
+function RecipeCard({r,picked,catColors,onTogglePick,onClick,onDragStart,onDragEnd}) {
+  const [hov,setHov]=useState(false);
+  return <div draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onClick={onClick} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)}
+    style={{background:"#fff",borderRadius:16,overflow:"hidden",cursor:"pointer",border:"1.5px solid",borderColor:picked?"#E8673A":"#F0EAE2",transition:"transform 0.15s,box-shadow 0.15s",boxShadow:hov?"0 8px 24px rgba(0,0,0,0.11)":"0 2px 8px rgba(0,0,0,0.04)",transform:hov?"translateY(-3px)":"none",position:"relative"}}>
+    <div style={{background:r.color||"#E8673A",height:95,display:"flex",alignItems:"center",justifyContent:"center",fontSize:44}}>{r.emoji}</div>
+    <button onClick={onTogglePick} style={{position:"absolute",top:8,right:8,width:26,height:26,borderRadius:7,border:`2px solid ${picked?"#E8673A":"rgba(255,255,255,0.7)"}`,background:picked?"#E8673A":"rgba(255,255,255,0.85)",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",zIndex:2}}>
+      {picked?<span style={{color:"#fff",fontSize:13,fontWeight:800}}>✓</span>:<span style={{color:"#bbb",fontSize:11}}>⭐</span>}
+    </button>
+    <div style={{padding:"11px 14px 13px"}}>
+      <div style={{fontWeight:800,fontSize:14,color:"#2D1B0E",marginBottom:3}}>{r.title}</div>
+      <div style={{fontSize:12,color:"#8A6F55",lineHeight:1.5,marginBottom:9,height:34,overflow:"hidden"}}>{r.description}</div>
+      <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:9}}>{r.categories.slice(0,3).map(cat=><Tag key={cat} cat={cat} catColors={catColors} small/>)}</div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <span style={{fontSize:11,color:"#A08060"}}>{r.prepTime||r.cookTime?`⏱ ${(+r.prepTime||0)+(+r.cookTime||0)} min`:""}</span>
+        <span style={{fontSize:11,fontWeight:700,padding:"2px 8px",borderRadius:8,background:(COMPLEXITY[r.complexity]?.color||"#999")+"22",color:COMPLEXITY[r.complexity]?.color||"#999"}}>{COMPLEXITY[r.complexity]?.label}</span>
+      </div>
+    </div>
+  </div>;
+}
+
+function RecipeDetail({recipe:sel,catColors,onDelete,onClose}) {
+  return <div style={{maxWidth:540,width:"100%",maxHeight:"90vh",display:"flex",flexDirection:"column",borderRadius:16,overflow:"hidden",boxShadow:"0 20px 60px rgba(0,0,0,0.25)"}}>
+    <div style={{background:sel.color||"#E8673A",padding:"28px 22px 20px",textAlign:"center",flexShrink:0}}>
+      <div style={{fontSize:52,marginBottom:8}}>{sel.emoji}</div>
+      <h2 style={{margin:"0 0 6px",color:"#fff",fontSize:20,fontWeight:800}}>{sel.title}</h2>
+      <div style={{fontSize:13,color:"rgba(255,255,255,0.88)"}}>{sel.description}</div>
+    </div>
+    <div style={{background:"#fff",padding:"18px 22px",overflowY:"auto",flex:1}}>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:16}}>
+        {sel.prepTime&&<Pill>🥣 Prep: {sel.prepTime} min</Pill>}
+        {sel.cookTime&&<Pill>🔥 Cook: {sel.cookTime} min</Pill>}
+        <Pill>📊 {COMPLEXITY[sel.complexity]?.label}</Pill>
+      </div>
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:18}}>{sel.categories.map(cat=><Tag key={cat} cat={cat} catColors={catColors}/>)}</div>
+      <Sec title="Ingredients">{sel.ingredients.map((ing,i)=><div key={i} style={{display:"flex",justifyContent:"space-between",padding:"7px 0",borderBottom:"1px solid #F8F0E8",fontSize:14}}><span style={{color:"#2D1B0E"}}>{ing.name}</span><span style={{color:"#8A6F55"}}>{ing.amount} {ing.unit}</span></div>)}</Sec>
+      <Sec title="Instructions">{sel.steps.map((step,i)=><div key={i} style={{display:"flex",gap:10,marginBottom:10}}><div style={{width:22,height:22,borderRadius:"50%",background:"#E8673A",color:"#fff",fontSize:11,fontWeight:800,flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}>{i+1}</div><div style={{fontSize:14,color:"#4A3520",lineHeight:1.6}}>{step}</div></div>)}</Sec>
+      {sel.notes&&<Sec title="Notes"><div style={{fontSize:13,color:"#6B4F35",fontStyle:"italic",background:"#FFFBF0",padding:"10px 14px",borderRadius:8,border:"1px solid #F4E8C8"}}>{sel.notes}</div></Sec>}
+      {sel.sourceUrl&&<a href={sel.sourceUrl} target="_blank" rel="noopener noreferrer" style={{color:"#E8673A",fontSize:13,display:"block",marginBottom:16}}>View original recipe ↗</a>}
+      <div style={{display:"flex",justifyContent:"space-between",marginTop:16}}>
+        <button onClick={onDelete} style={{background:"none",border:"1.5px solid #FFCCCC",borderRadius:8,padding:"8px 14px",color:"#CC5555",fontWeight:700,fontSize:13,cursor:"pointer"}}>🗑 Delete</button>
+        <button onClick={onClose} style={{background:"#E8673A",border:"none",borderRadius:8,padding:"8px 22px",color:"#fff",fontWeight:700,fontSize:13,cursor:"pointer"}}>Done</button>
+      </div>
+    </div>
+  </div>;
+}
+
+function Checkbox({checked}){return <div style={{width:20,height:20,borderRadius:5,border:`2px solid ${checked?"#E8673A":"#D0C4B8"}`,background:checked?"#E8673A":"transparent",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{checked&&<span style={{color:"#fff",fontSize:11}}>✓</span>}</div>;}
+function Overlay({children,onClose}){return <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.45)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1000,padding:16}}><div onClick={e=>e.stopPropagation()}>{children}</div></div>;}
+function Sec({title,children}){return <div style={{marginBottom:18}}><div style={{fontWeight:800,fontSize:12,color:"#2D1B0E",marginBottom:7,textTransform:"uppercase",letterSpacing:"0.6px"}}>{title}</div>{children}</div>;}
+function Pill({children}){return <span style={{fontSize:12,color:"#6B4F35",background:"#F8F0E8",padding:"4px 10px",borderRadius:12,fontWeight:700}}>{children}</span>;}
+function Tag({cat,catColors,small}){const c=catColors?.[cat]||"#E0D4C8";return <span style={{fontSize:small?10:12,fontWeight:700,padding:small?"2px 7px":"4px 10px",borderRadius:10,background:c+"25",color:c==="#E0D4C8"?"#6B4F35":c}}>{cat==="Baby/Ruby Meals"?"👶 Ruby":cat}</span>;}
+function Lbl({children}){return <div style={{fontSize:12,fontWeight:800,color:"#5A3E28",marginBottom:5,marginTop:2}}>{children}</div>;}
+
+ReactDOM.render(<App/>, document.getElementById('root'));
+</script>
+</body>
+</html>
